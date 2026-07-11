@@ -1,0 +1,20 @@
+{
+  "name": "ebed-meleck",
+  "owner": {
+    "name": "Ebed Meleck Makoso",
+    "email": "ebedmeleckmakoso@gmail.com"
+  },
+  "plugins": [
+    {
+      "name": "skill-dhis2",
+      "source": "./",
+      "description": "DHIS2 web app and plugin development skill: build, extend, review, debug, test, migrate, package, and deploy DHIS2 App Platform apps and Capture/Dashboard plugins.",
+      "version": "1.0.0",
+      "author": {
+        "name": "Ebed Meleck Makoso"
+      },
+      "license": "Apache-2.0",
+      "keywords": ["dhis2", "app-platform", "app-runtime", "web-api", "plugins"]
+    }
+  ]
+}
