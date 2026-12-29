@@ -24,10 +24,10 @@ Identify the target: regular app, Form Field, Enrollment, Bulk Data Entry, Dashb
 Read repository instructions and inspect `package.json`, the lockfile, `d2.config.*`, source entry points, TypeScript configuration, tests, and environment variable names. Run the bundled inspector when useful:
 
 ```sh
-node scripts/inspect-dhis2-project.mjs /path/to/project
+node "<skill-directory>/scripts/inspect-dhis2-project.mjs" /path/to/project
 ```
 
-Use `--json` when structured output is easier to consume. The inspector is advisory; verify dynamic configuration directly without executing untrusted config files.
+`<skill-directory>` is the folder containing this `SKILL.md`, not the user's project. Resolve every `scripts/`, `references/` and `examples/` path in this skill from that folder. Use `--json` when structured output is easier to consume. The inspector is advisory; verify dynamic configuration directly without executing untrusted config files.
 
 Determine, in this order:
 
@@ -41,14 +41,26 @@ If none is available and the answer depends on it, ask for the target version. P
 
 - Read [references/apps.md](references/apps.md) for App Platform, Runtime, UI, i18n, Web API, configuration, or app packaging.
 - Read [references/plugins.md](references/plugins.md) for any plugin or plugin host task.
+- Read [references/tracker-analytics.md](references/tracker-analytics.md) before any Tracker or Analytics request, or when loading many rows.
+- Read [references/field-notes.md](references/field-notes.md) when a symptom matches a known problem: plugin startup crash, unavailable Dashboard plugin, frozen interface, install timeout, unresolved alias.
 - Read [references/testing-troubleshooting.md](references/testing-troubleshooting.md) for tests, diagnosis, migration, build, or deployment.
 - Read [references/source-map.md](references/source-map.md) to select current, version-appropriate official documentation.
+
+Reuse the matching example instead of writing the pattern from memory. The examples are type-checked and tested; adapt names and versions to the project:
+
+| Need | Example |
+| --- | --- |
+| Paged query with loading, error, empty and retry states | [OrgUnitList.tsx](examples/src/OrgUnitList.tsx) |
+| Read, create or update a data store key | [settingsStore.ts](examples/src/settingsStore.ts) |
+| Load Tracker pages across DHIS2 versions | [fetchEnrollments.ts](examples/src/fetchEnrollments.ts) |
+| Dashboard plugin | [DashboardPlugin.tsx](examples/src/DashboardPlugin.tsx) |
+| Capture form field plugin | [FormFieldPlugin.tsx](examples/src/FormFieldPlugin.tsx) |
 
 Consult current official documentation for version-sensitive commands, configuration, APIs, plugin props, experimental features, and compatibility. Treat local notes as guidance, not as a replacement for the official contract.
 
 ## 4. Design and implement
 
-For a new project, prefer TypeScript and the current official DHIS2 CLI/App Platform scaffold. Do not recreate the app shell, authentication, API client, alerts, UI system, or i18n pipeline when the platform provides them.
+For a new project, prefer TypeScript and the official `@dhis2/create-app` scaffold (commands in [references/apps.md](references/apps.md) and [references/plugins.md](references/plugins.md)). Do not recreate the app shell, authentication, API client, alerts, UI system, or i18n pipeline when the platform provides them.
 
 For an existing project:
 

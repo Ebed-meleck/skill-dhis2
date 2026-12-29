@@ -156,6 +156,85 @@ function detectPackageManagers(files, packageJson) {
   };
 }
 
+// Blanks comments so commented-out properties are not reported as configured.
+function stripComments(text) {
+  return text.replace(
+    /("(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|`(?:\\.|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g,
+    (match, literal) => literal ?? " ",
+  );
+}
+
+// "2.40.5", "40.5" and "40" all describe core versions; returns [40, 5 | null].
+function parseCoreVersion(version) {
+  const match = /^(?:2\.)?(\d{2,})(?:\.(\d+))?/.exec(version ?? "");
+  if (!match) return null;
+  return [Number(match[1]), match[2] === undefined ? null : Number(match[2])];
+}
+
+function majorOf(range) {
+  const match = /(\d+)/.exec(range ?? "");
+  return match ? Number(match[1]) : null;
+}
+
+const PLUGIN_TYPES = new Set([
+  "CAPTURE_FORM_FIELD",
+  "CAPTURE_ENROLLMENT",
+  "TRACKER_BULK_DATA_ENTRY",
+  "DASHBOARD",
+]);
+
+function configWarnings(config, dhis2Dependencies) {
+  const warnings = [];
+  const { file, pluginType, entryPoints, minDHIS2Version } = config;
+  const hasPlugin = Boolean(entryPoints.plugin);
+
+  if (config.type !== "lib" && !minDHIS2Version) {
+    warnings.push(
+      `${file}: minDHIS2Version was not found. The App Hub requires it, and compatibility is unknown without it.`,
+    );
+  }
+  if (hasPlugin && !pluginType) {
+    warnings.push(
+      `${file}: a plugin entry point is set but pluginType was not found. Dashboard plugins should set pluginType to DASHBOARD.`,
+    );
+  }
+  if (pluginType && !hasPlugin) {
+    warnings.push(
+      `${file}: pluginType is set but entryPoints.plugin was not found.`,
+    );
+  }
+  if (pluginType && !/^[A-Z0-9_-]+$/.test(pluginType)) {
+    warnings.push(
+      `${file}: pluginType "${pluginType}" may only contain A-Z, 0-9, - and _.`,
+    );
+  } else if (pluginType && !PLUGIN_TYPES.has(pluginType)) {
+    warnings.push(
+      `${file}: pluginType "${pluginType}" is not a documented core host type; check it against the target host.`,
+    );
+  }
+
+  const minimum = parseCoreVersion(minDHIS2Version);
+  if (hasPlugin && minimum) {
+    const [major, patch] = minimum;
+    if (major < 40 || (major === 40 && (patch ?? 0) < 5)) {
+      warnings.push(
+        `${file}: minDHIS2Version is ${minDHIS2Version}, but the plugin framework is documented for DHIS2 40.5 and later.`,
+      );
+    }
+  }
+
+  const appScripts = dhis2Dependencies.find(
+    ({ name }) => name === "@dhis2/cli-app-scripts",
+  );
+  if (config.hasWebpackKey) {
+    const major = majorOf(appScripts?.version);
+    warnings.push(
+      `${file}: "webpack" is not a documented d2.config property${major >= 12 ? ` and App Platform ${major} builds with Vite` : ""}. Use viteConfigExtensions on App Platform 12+.`,
+    );
+  }
+  return warnings;
+}
+
 function extractScalar(text, key) {
   const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const pattern = new RegExp(
@@ -181,7 +260,7 @@ async function inspectConfigs(root) {
     const filePath = path.join(root, name);
     if (!(await fileExists(filePath))) continue;
 
-    const text = await readSmallText(filePath);
+    const text = stripComments(await readSmallText(filePath));
     const entryPoints = extractEntryPoints(text);
     configs.push({
       file: name,
@@ -190,6 +269,7 @@ async function inspectConfigs(root) {
       entryPoints,
       minDHIS2Version: extractScalar(text, "minDHIS2Version"),
       maxDHIS2Version: extractScalar(text, "maxDHIS2Version"),
+      hasWebpackKey: /(?:^|[,{\s])webpack\s*:/.test(text),
       staticAnalysisOnly: true,
       dynamicValuesMayBeMissing:
         /\b(?:process\.env|require\s*\(|import\s*\(|\.\.\.)/.test(text),
@@ -256,20 +336,27 @@ function detectTests(files, packageJson) {
     ...(packageJson.devDependencies ?? {}),
   };
   const knownFrameworks = [
-    ["jest", ["jest", "@dhis2/cli-app-scripts"]],
+    ["jest", ["jest"]],
     ["vitest", ["vitest"]],
     ["playwright", ["@playwright/test", "playwright"]],
     ["cypress", ["cypress"]],
     ["testing-library", ["@testing-library/react"]],
   ];
 
+  const frameworks = knownFrameworks
+    .filter(([, packages]) => packages.some((name) => name in allDependencies))
+    .map(([framework]) => framework);
+  // `d2-app-scripts test` runs the Jest version bundled with App Platform.
+  if (
+    !frameworks.includes("jest") &&
+    /\bd2-app-scripts\s+test\b/.test(packageJson.scripts?.test ?? "")
+  ) {
+    frameworks.unshift("jest");
+  }
+
   return {
     fileCount: testFiles.length,
-    frameworks: knownFrameworks
-      .filter(([, packages]) =>
-        packages.some((name) => name in allDependencies),
-      )
-      .map(([framework]) => framework),
+    frameworks,
     hasTestScript: typeof packageJson.scripts?.test === "string",
   };
 }
@@ -302,6 +389,8 @@ async function inspectProject(root) {
     warnings.push(`package.json could not be parsed: ${packageError}`);
   if (configs.length === 0)
     warnings.push("No supported d2.config file was found.");
+  for (const config of configs)
+    warnings.push(...configWarnings(config, dhis2Dependencies));
   if (configs.length > 1) warnings.push("Multiple d2.config files were found.");
   if (packageManagers.multipleLockfiles)
     warnings.push("Multiple package-manager lockfiles were found.");
@@ -376,7 +465,7 @@ function formatHuman(report) {
   }
 
   lines.push(
-    `Tests: ${report.tests.fileCount} files; frameworks=${report.tests.frameworks.join(", ") || "unknown"}`,
+    `Tests: ${report.tests.fileCount} files; frameworks=${report.tests.frameworks.join(", ") || "none detected"}`,
   );
   for (const envFile of report.environmentFiles) {
     lines.push(

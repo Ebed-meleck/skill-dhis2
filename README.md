@@ -11,6 +11,9 @@ It teaches your coding agent the DHIS2 App Platform, App Runtime, UI library, i1
 | `SKILL.md` | The workflow the agent follows: classify the task, inspect the project, load only relevant guidance, implement, validate, and report. |
 | `references/apps.md` | App Platform, App Runtime, UI, i18n, Web API, configuration, and packaging guidance. |
 | `references/plugins.md` | Plugin contracts and host integration (Capture, Dashboard, custom hosts). |
+| `references/tracker-analytics.md` | Tracker parameter changes between versions, paging, analytics, large volumes and slow networks. |
+| `references/field-notes.md` | Real problems met in production apps and plugins, with versions and dates. |
+| `examples/` | Type-checked and tested code: paged query, data store, Tracker loading, Dashboard plugin, Form Field plugin. |
 | `references/testing-troubleshooting.md` | Testing, diagnosis, migration, build, and deployment guidance. |
 | `references/source-map.md` | Pointers to current, version-appropriate official DHIS2 documentation. |
 | `scripts/inspect-dhis2-project.mjs` | Read-only inspector that reports a project's platform, versions, and configuration (`--json` supported). |
@@ -61,6 +64,16 @@ No configuration is needed. Ask your agent anything DHIS2-frontend related, for 
 - "Review this Capture Form Field plugin before release."
 
 The skill enforces safe behavior with remote instances: read-only inspection is allowed when access is already authorized, and any deployment or data/metadata mutation requires your explicit confirmation. Credentials are never printed, committed, or embedded.
+
+## Development
+
+```sh
+node --test tests/*.test.mjs        # scripts, versions and internal links
+node tests/check-links.mjs          # external documentation links
+cd examples && npm ci && npm run typecheck && npm test
+```
+
+See [CHANGELOG.md](CHANGELOG.md) for changes. No benchmark of the skill has been published yet.
 
 ## Requirements
 

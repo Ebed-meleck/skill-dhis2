@@ -14,7 +14,14 @@ Use package-provided types and the matching documentation. Avoid upgrading depen
 
 ## Create a new app
 
-Use the current official `d2 app scripts init` workflow and select TypeScript. Let App Platform provide the shell, authentication, server discovery, build pipeline, manifest, errors, and i18n integration. Confirm the current command and flags in the official init documentation or local CLI help.
+Use the official `create-app` scaffold. TypeScript is the default:
+
+```sh
+pnpm create @dhis2/app my-app --yes
+# or: npx @dhis2/create-app my-app --yes
+```
+
+Without `--yes`, a wizard asks for the options. The older `d2 app scripts init <name> --typescript` command is still documented; keep it for projects that already depend on it. For a plugin, use the plugin template in [plugins.md](plugins.md). Let App Platform provide the shell, authentication, server discovery, build pipeline, manifest, errors, and i18n integration. Confirm current flags with `--help`.
 
 After scaffolding:
 
@@ -33,7 +40,10 @@ Prefer App Runtime's declarative data engine in App Platform apps:
 - pass dynamic values through variables or parameter functions;
 - model loading, error, empty, and retry states explicitly;
 - refetch or update local state after mutations according to the user flow;
+- treat `pager.pageCount` and `pager.total` as optional;
 - preserve server error details needed for diagnosis without exposing credentials.
+
+See [OrgUnitList.tsx](../examples/src/OrgUnitList.tsx) for a paged query. For the data store, an update and a create use different shapes; [settingsStore.ts](../examples/src/settingsStore.ts) shows both, and treats only HTTP 404 as "not created yet". Treating every error as a missing key can overwrite existing settings.
 
 Use direct HTTP calls only when the Runtime data engine cannot represent the operation or when integrating a non-DHIS2 service. Reuse the authenticated runtime client where supported instead of reconstructing authentication.
 
@@ -62,6 +72,8 @@ Do not translate API identifiers, metadata values, or logs intended for technica
 Treat `d2.config.*` as the source for app type, entry points, compatibility, data-store namespaces, and declared authorities. Verify configuration properties against the installed App Platform version.
 
 Keep credentials out of source and build artifacts. Do not set deprecated API-version environment variables when the platform performs server discovery. Use namespaces unique to the app, and remember that custom authorities can control UI behavior but do not themselves secure arbitrary Web API resources.
+
+Set `minDHIS2Version` explicitly: the App Hub requires it. App Platform 12 builds with Vite, so customise the build with `viteConfigExtensions`, not a `webpack` key.
 
 ## Package and deploy
 

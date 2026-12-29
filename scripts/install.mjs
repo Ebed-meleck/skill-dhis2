@@ -23,9 +23,11 @@ const IGNORED_TOP_LEVEL = new Set([
   ".codex",
   ".cursor",
   ".git",
+  ".github",
   ".openclaw",
   "node_modules",
   "skills",
+  "tests",
 ]);
 
 const HELP = `Usage:
@@ -162,7 +164,7 @@ async function collectSourceFiles(directory = skillRoot, relative = "") {
 
   for (const entry of entries) {
     if (!relative && IGNORED_TOP_LEVEL.has(entry.name)) continue;
-    if (entry.name === ".DS_Store") continue;
+    if (entry.name === ".DS_Store" || entry.name === "node_modules") continue;
     if (entry.isSymbolicLink()) continue;
 
     const childRelative = path.join(relative, entry.name);
